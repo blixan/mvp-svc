@@ -1,0 +1,753 @@
+openapi: 3.0.3
+info:
+  title: Blixan Healthcare Platform API
+  description: API Documentation for the Blixan Backend MVP. Contains endpoints for Auth, User, Emergency, Partner, and Preventive care modules.
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000
+    description: Development server
+  - url: https://api.blixan.com
+    description: Production server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Human readable message
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health Check
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    example: 2026-04-24T15:00:00.000Z
+
+  /api/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, phone, password]
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                phone:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+                role:
+                  type: string
+                  enum: [patient, doctor, ambulance, hospital_admin]
+                  default: patient
+      responses:
+        '200':
+          description: OTP sent
+        '400':
+          description: Validation failed
+        '409':
+          description: Email or phone already exists
+
+  /api/auth/verify-otp:
+    post:
+      tags:
+        - Auth
+      summary: Verify OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email:
+                  type: string
+                  format: email
+                otp:
+                  type: string
+      responses:
+        '201':
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+        '400':
+          description: Invalid OTP
+
+  /api/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Login user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+        '401':
+          description: Invalid credentials
+
+  /api/auth/refresh-token:
+    post:
+      tags:
+        - Auth
+      summary: Refresh access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Tokens refreshed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+
+  /api/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Logout user
+      responses:
+        '200':
+          description: Logged out successfully
+
+  /api/auth/forgot-password:
+    post:
+      tags:
+        - Auth
+      summary: Forgot password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+      responses:
+        '200':
+          description: OTP sent if email exists
+
+  /api/auth/reset-password:
+    post:
+      tags:
+        - Auth
+      summary: Reset password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp, newPassword]
+              properties:
+                email:
+                  type: string
+                otp:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+      responses:
+        '200':
+          description: Password reset successfully
+
+  /api/user/profile:
+    get:
+      tags:
+        - User
+      summary: Get user profile
+      responses:
+        '200':
+          description: Profile data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+    put:
+      tags:
+        - User
+      summary: Update user profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                phone:
+                  type: string
+                date_of_birth:
+                  type: string
+                  format: date
+                blood_group:
+                  type: string
+                address:
+                  type: object
+                emergency_contact:
+                  type: object
+      responses:
+        '200':
+          description: Profile updated
+
+  /api/user/profile-pic:
+    post:
+      tags:
+        - User
+      summary: Upload profile picture
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Upload successful
+
+  /api/user/health-records:
+    get:
+      tags:
+        - User
+      summary: Get user health records
+      responses:
+        '200':
+          description: List of health records
+    post:
+      tags:
+        - User
+      summary: Add a new health record
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                record_type:
+                  type: string
+                title:
+                  type: string
+                record_date:
+                  type: string
+                  format: date
+                notes:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Record created
+
+  /api/user/health-records/{id}:
+    delete:
+      tags:
+        - User
+      summary: Delete health record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted successfully
+
+  /api/emergency/sos:
+    post:
+      tags:
+        - Emergency
+      summary: Trigger SOS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude]
+              properties:
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+                emergency_type:
+                  type: string
+                description:
+                  type: string
+      responses:
+        '201':
+          description: SOS triggered
+
+  /api/emergency/sos/history:
+    get:
+      tags:
+        - Emergency
+      summary: Get SOS history
+      responses:
+        '200':
+          description: History of SOS events
+
+  /api/emergency/sos/{id}:
+    get:
+      tags:
+        - Emergency
+      summary: Get SOS status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SOS status details
+
+  /api/emergency/sos/{id}/resolve:
+    put:
+      tags:
+        - Emergency
+      summary: Resolve SOS
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resolution_notes:
+                  type: string
+      responses:
+        '200':
+          description: SOS resolved
+
+  /api/emergency/hospitals/nearby:
+    get:
+      tags:
+        - Emergency
+      summary: Get nearby hospitals
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: lon
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nearby hospitals list
+
+  /api/emergency/ambulance/location:
+    put:
+      tags:
+        - Emergency
+      summary: Update ambulance location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude]
+              properties:
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+      responses:
+        '200':
+          description: Location updated
+
+  /api/partner/hospital/register:
+    post:
+      tags:
+        - Partner
+      summary: Register a hospital
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                phone:
+                  type: string
+                email:
+                  type: string
+                address:
+                  type: object
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+                specialities:
+                  type: array
+                  items:
+                    type: string
+                total_beds:
+                  type: integer
+                emergency_beds_available:
+                  type: integer
+                registration_number:
+                  type: string
+      responses:
+        '201':
+          description: Hospital registered
+
+  /api/partner/hospital/profile:
+    get:
+      tags:
+        - Partner
+      summary: Get hospital profile
+      responses:
+        '200':
+          description: Hospital profile details
+
+  /api/partner/hospital/beds:
+    put:
+      tags:
+        - Partner
+      summary: Update available beds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emergency_beds_available]
+              properties:
+                emergency_beds_available:
+                  type: integer
+                total_beds:
+                  type: integer
+      responses:
+        '200':
+          description: Bed count updated
+
+  /api/partner/hospital/analytics:
+    get:
+      tags:
+        - Partner
+      summary: Get hospital analytics
+      responses:
+        '200':
+          description: Hospital analytics
+
+  /api/partner/ambulance/register:
+    post:
+      tags:
+        - Partner
+      summary: Register ambulance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [driver_name, vehicle_number, phone]
+              properties:
+                driver_name:
+                  type: string
+                vehicle_number:
+                  type: string
+                phone:
+                  type: string
+                vehicle_type:
+                  type: string
+                hospital_id:
+                  type: string
+      responses:
+        '201':
+          description: Ambulance registered
+
+  /api/partner/ambulance/status:
+    put:
+      tags:
+        - Partner
+      summary: Update ambulance status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [available, busy, offline]
+      responses:
+        '200':
+          description: Status updated
+
+  /api/partner/ambulance/active-sos:
+    get:
+      tags:
+        - Partner
+      summary: Get active SOS events
+      responses:
+        '200':
+          description: Active SOS events
+
+  /api/partner/ambulance/accept-sos:
+    post:
+      tags:
+        - Partner
+      summary: Accept SOS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sos_id]
+              properties:
+                sos_id:
+                  type: string
+      responses:
+        '200':
+          description: SOS accepted
+
+  /api/partner/doctor/patients:
+    get:
+      tags:
+        - Partner
+      summary: Get doctor's patients
+      responses:
+        '200':
+          description: List of patients
+
+  /api/preventive/chat:
+    post:
+      tags:
+        - Preventive
+      summary: AI Health Chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                session_id:
+                  type: string
+      responses:
+        '200':
+          description: Chat reply
+
+  /api/preventive/chat/summarize:
+    post:
+      tags:
+        - Preventive
+      summary: Summarize chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id:
+                  type: string
+      responses:
+        '200':
+          description: Chat summary
+
+  /api/preventive/risk-assessment:
+    post:
+      tags:
+        - Preventive
+      summary: Risk Assessment Form
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [age, gender, weight_kg, height_cm]
+              properties:
+                age:
+                  type: integer
+                gender:
+                  type: string
+                weight_kg:
+                  type: number
+                height_cm:
+                  type: number
+                systolic_bp:
+                  type: integer
+                diastolic_bp:
+                  type: integer
+      responses:
+        '200':
+          description: Assessment result
+
+  /api/preventive/upload-report:
+    post:
+      tags:
+        - Preventive
+      summary: Upload medical report
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                report_type:
+                  type: string
+                report_date:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Report uploaded and analyzed
+
+  /api/preventive/reports:
+    get:
+      tags:
+        - Preventive
+      summary: Get medical reports
+      responses:
+        '200':
+          description: List of medical reports
+
+  /api/preventive/assessments:
+    get:
+      tags:
+        - Preventive
+      summary: Get past assessments
+      responses:
+        '200':
+          description: List of past assessments
